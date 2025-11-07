@@ -68,6 +68,8 @@ type model struct {
 	err       error
 	use12Hour bool
 	progress  progress.Model
+	width     int
+	height    int
 }
 
 func initialModel(use12Hour bool) model {
@@ -102,6 +104,13 @@ func (m model) Init() tea.Cmd {
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width = msg.Width
+		m.height = msg.Height
+		if msg.Width > 0 {
+			m.progress.Width = progressBarWidth(msg.Width)
+		}
+		return m, nil
 	case tea.KeyMsg:
 		if msg.Type == tea.KeyCtrlC || msg.String() == "q" {
 			return m, tea.Quit
@@ -154,16 +163,19 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) View() string {
+	var content string
 	switch m.state {
 	case stateSetTime:
-		return renderSetTime(m)
+		content = renderSetTime(m)
 	case stateCountdown:
-		return renderCountdown(m)
+		content = renderCountdown(m)
 	case stateAlarmed:
-		return renderAlarmed(m)
+		content = renderAlarmed(m)
 	default:
 		return ""
 	}
+
+	return m.center(content)
 }
 
 func renderSetTime(m model) string {
@@ -412,4 +424,50 @@ func remainingProgressView(prog progress.Model, percent float64) string {
 	rightFill := ansi.TruncateLeft(fillBar, emptyWidth, "")
 
 	return leftEmpty + rightFill
+}
+
+func (m model) center(content string) string {
+	if content == "" {
+		return content
+	}
+
+	if m.width <= 0 && m.height <= 0 {
+		return content
+	}
+
+	width := m.width
+	height := m.height
+
+	if width <= 0 {
+		width = lipgloss.Width(content)
+	}
+	if height <= 0 {
+		height = lipgloss.Height(content)
+	}
+
+	return lipgloss.Place(
+		width,
+		height,
+		lipgloss.Center,
+		lipgloss.Center,
+		content,
+		lipgloss.WithWhitespaceChars(" "),
+	)
+}
+
+func progressBarWidth(totalWidth int) int {
+	const (
+		minWidth = 10
+		maxWidth = 60
+		padding  = 12
+	)
+
+	width := totalWidth - padding
+	if width < minWidth {
+		width = minWidth
+	}
+	if width > maxWidth {
+		width = maxWidth
+	}
+	return width
 }
