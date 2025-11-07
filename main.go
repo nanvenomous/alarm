@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"os/exec"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 var (
@@ -198,13 +200,13 @@ func renderCountdown(m model) string {
 	target := labelValue("Target", formatDisplayTime(m.target, m.use12Hour))
 	remaining := labelValue("Time left", formatDuration(m.remaining))
 
-	percent := m.progressPercent()
-	progressView := m.progress.ViewAs(percent)
+	percentLeft := m.timeLeftPercent()
+	progressView := remainingProgressView(m.progress, percentLeft)
 
 	body := lipgloss.JoinVertical(lipgloss.Left,
 		target,
 		remaining,
-		subtitleStyle.Render(fmt.Sprintf("%2.0f%% complete", percent*100)),
+		subtitleStyle.Render(fmt.Sprintf("%2.0f%% left", percentLeft*100)),
 		progressView,
 	)
 
@@ -232,11 +234,11 @@ func renderAlarmed(m model) string {
 	return lipgloss.JoinVertical(lipgloss.Left, sections...)
 }
 
-func (m model) progressPercent() float64 {
+func (m model) timeLeftPercent() float64 {
 	if m.duration <= 0 {
 		return 0
 	}
-	percent := 1 - (float64(m.remaining) / float64(m.duration))
+	percent := float64(m.remaining) / float64(m.duration)
 	if percent < 0 {
 		percent = 0
 	}
@@ -378,4 +380,36 @@ func formatClockTime(t time.Time, use12Hour bool) string {
 		return t.Format("03:04:05 PM")
 	}
 	return t.Format("15:04:05")
+}
+
+func remainingProgressView(prog progress.Model, percent float64) string {
+	percent = math.Max(0, math.Min(1, percent))
+
+	switch {
+	case prog.Width <= 0:
+		return prog.ViewAs(percent)
+	case percent <= 0:
+		return prog.ViewAs(0)
+	case percent >= 1:
+		return prog.ViewAs(1)
+	}
+
+	totalWidth := prog.Width
+	fillWidth := int(math.Round(percent * float64(totalWidth)))
+
+	if fillWidth <= 0 {
+		return prog.ViewAs(0)
+	}
+	if fillWidth >= totalWidth {
+		return prog.ViewAs(1)
+	}
+
+	emptyWidth := totalWidth - fillWidth
+	emptyBar := prog.ViewAs(0)
+	fillBar := prog.ViewAs(1)
+
+	leftEmpty := ansi.Truncate(emptyBar, emptyWidth, "")
+	rightFill := ansi.TruncateLeft(fillBar, emptyWidth, "")
+
+	return leftEmpty + rightFill
 }
