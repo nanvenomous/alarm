@@ -29,15 +29,12 @@ var (
 )
 
 func main() {
-	ampmFlag := flag.Bool("ampm", false, "enter alarm time using 12-hour clock (e.g. 03:30 PM)")
-	ampmAlias := flag.Bool("12h", false, "alias for -ampm")
+	use24HourFlag := flag.Bool("24hr", false, "enter alarm time using the 24-hour clock (e.g. 21:30)")
 	flag.Parse()
 
-	if *ampmAlias {
-		*ampmFlag = true
-	}
+	use12Hour := !*use24HourFlag
 
-	if err := alarm(*ampmFlag); err != nil {
+	if err := alarm(use12Hour); err != nil {
 		panic(err)
 	}
 }
