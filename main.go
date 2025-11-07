@@ -1,10 +1,12 @@
 package main
 
 import (
+	_ "embed"
 	"errors"
 	"flag"
 	"fmt"
 	"math"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -15,6 +17,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
+
+//go:embed version
+var version string
 
 var (
 	titleStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("#F8F9FF")).Background(lipgloss.Color("#7C3AED")).Padding(0, 2).Bold(true)
@@ -30,7 +35,13 @@ var (
 
 func main() {
 	use24HourFlag := flag.Bool("24hr", false, "enter alarm time using the 24-hour clock (e.g. 21:30)")
+	versionFlag := flag.Bool("version", false, "get version of cli")
 	flag.Parse()
+
+	if versionFlag != nil && *versionFlag {
+		fmt.Println(version)
+		os.Exit(0)
+	}
 
 	use12Hour := !*use24HourFlag
 
